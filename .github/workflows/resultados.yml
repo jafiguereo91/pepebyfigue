@@ -1,9 +1,9 @@
 name: Actualizar resultados
 on:
   schedule:
-    - cron: '50 21 * * *'
-    - cron: '40 23 * * *'
-    - cron: '20 7 * * *'
+    - cron: '50 21 * * *'   # 22:50 en invierno (23:50 en verano)
+    - cron: '40 23 * * *'   # segunda pasada por si los resultados tardan
+    - cron: '20 7 * * *'    # repaso por la mañana
   workflow_dispatch:
 permissions:
   contents: write
