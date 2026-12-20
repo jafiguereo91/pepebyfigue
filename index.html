@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pepe by Figue</title>
+<meta name="theme-color" content="#0B6E2F">
+<meta name="description" content="Escanea tu boleto de Primitiva o Bonoloto y mira si tiene premio.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<style>
+  :root{
+    --fondo:#FFF8E7; --texto:#151515; --suave:#4a4a4a;
+    --verde:#0B6E2F; --verde-claro:#E3F4E8;
+    --gris:#E9E6DE; --ambar:#7A4B00; --ambar-claro:#FFEFC7;
+    --rojo:#A11D1D; --azul:#0B4F9C;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+       font-size:22px;line-height:1.35;-webkit-text-size-adjust:100%}
+  .pantalla{display:none;min-height:100%;padding:calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 28px);
+            max-width:620px;margin:0 auto}
+  .pantalla.activa{display:block}
+  h1{font-size:44px;margin:8px 0 4px;letter-spacing:-.5px}
+  h2{font-size:30px;margin:6px 0 14px}
+  p{margin:0 0 14px}
+  .sub{color:var(--suave);font-size:22px}
+
+  button,.boton{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;border:0;border-radius:22px;
+         font:inherit;font-weight:800;cursor:pointer;padding:18px;min-height:76px;text-align:center}
+  button:focus-visible{outline:5px solid var(--azul);outline-offset:3px}
+  .principal{background:var(--verde);color:#fff;font-size:32px;min-height:150px;box-shadow:0 8px 0 #064a1f;margin:26px 0 30px}
+  .principal:active{transform:translateY(5px);box-shadow:0 3px 0 #064a1f}
+  .principal svg{width:58px;height:58px;flex:none}
+  .secundario{background:#fff;color:var(--texto);border:3px solid #1d1d1d;font-size:25px;margin:0 0 16px}
+  .discreto{background:transparent;color:var(--suave);font-size:20px;font-weight:600;min-height:60px;text-decoration:underline}
+  .fila{display:flex;gap:12px}.fila>*{flex:1}
+
+  .estado{background:#fff;border-radius:18px;padding:14px 16px;font-size:19px;color:var(--suave);border:2px solid var(--gris)}
+
+  /* Escáner */
+  #escaner{padding:0;max-width:none;background:#000;color:#fff;position:fixed;inset:0}
+  #escaner.activa{display:flex;flex-direction:column}
+  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .marco{position:absolute;left:50%;top:44%;width:min(72vw,360px);aspect-ratio:1;transform:translate(-50%,-50%);
+         border:6px solid #fff;border-radius:26px;box-shadow:0 0 0 2000px rgba(0,0,0,.45)}
+  .marco.leido{border-color:#3BE077}
+  .aviso-escaner{position:absolute;top:calc(env(safe-area-inset-top) + 14px);left:14px;right:14px;text-align:center;
+         font-size:26px;font-weight:800;text-shadow:0 2px 6px #000;line-height:1.25}
+  .controles-escaner{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 18px);display:grid;gap:12px}
+  .controles-escaner button{min-height:72px;font-size:25px}
+  .btn-negro{background:rgba(255,255,255,.95);color:#111}
+  .btn-borde{background:rgba(0,0,0,.55);color:#fff;border:3px solid #fff}
+
+  /* Resultado */
+  .banner{border-radius:26px;padding:24px 18px;text-align:center;margin:6px 0 20px}
+  .banner .grande{font-size:40px;font-weight:900;line-height:1.1;display:block}
+  .banner .importe{font-size:52px;font-weight:900;display:block;margin-top:8px}
+  .banner .detalle{font-size:22px;display:block;margin-top:8px}
+  .banner.premio{background:var(--verde);color:#fff}
+  .banner.nada{background:var(--gris);color:var(--texto)}
+  .banner.espera{background:var(--ambar-claro);color:var(--ambar);border:3px solid #E2B95C}
+
+  .tarjeta{background:#fff;border-radius:22px;padding:16px;margin:0 0 16px;border:2px solid var(--gris)}
+  .tarjeta.ok{border:4px solid var(--verde)}
+  .tarjeta h3{margin:0 0 10px;font-size:25px}.tarjeta h3::first-letter,.cap::first-letter{text-transform:uppercase}
+  .etq{font-size:18px;color:var(--suave);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:12px 0 6px}
+  .bolas{display:flex;flex-wrap:nowrap;gap:6px}
+  .bola{width:50px;height:50px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;
+        font-size:24px;border:3px solid #2a2a2a;background:#fff;color:#111;font-variant-numeric:tabular-nums}
+  .bola.si{background:var(--verde);border-color:var(--verde);color:#fff}
+  .bola.c{border-color:var(--azul);color:var(--azul)}
+  .bola.gan{background:#1f1f1f;border-color:#1f1f1f;color:#fff}
+  .bola.peq{width:46px;height:46px;font-size:21px}
+  @media (max-width:380px){.bola{width:44px;height:44px;font-size:21px}.bola.peq{width:42px;height:42px;font-size:19px}}
+  .linea{margin:10px 0 4px}
+  .linea .n{display:block;font-weight:800;font-size:19px;color:var(--suave);margin:0 0 4px}
+  .resumen-linea{font-size:20px;font-weight:700;margin:4px 0 12px}
+  .resumen-linea.si{color:var(--verde)}
+  .chip{display:inline-block;border-radius:12px;padding:4px 10px;font-weight:800;font-size:19px;margin:4px 6px 0 0}
+  .chip.si{background:var(--verde-claro);color:var(--verde)} .chip.no{background:var(--gris);color:var(--suave)}
+  .cobro{background:var(--verde-claro);border:3px solid var(--verde);border-radius:22px;padding:16px 18px;margin:0 0 18px}
+  .cobro h3{margin:0 0 8px;font-size:26px}
+  .cobro p{font-size:21px;margin:0 0 10px}
+  .nota{font-size:18px;color:var(--suave);text-align:center;margin:10px 0 18px}
+  .error{background:#FBE3E3;color:var(--rojo);border:3px solid #E7A5A5;border-radius:22px;padding:18px;font-size:23px;font-weight:700;margin:0 0 18px}
+  .cargando{text-align:center;font-size:26px;font-weight:700;padding:50px 0}
+  .giro{width:64px;height:64px;border:8px solid var(--gris);border-top-color:var(--verde);border-radius:50%;margin:0 auto 18px;animation:g 1s linear infinite}
+  @keyframes g{to{transform:rotate(360deg)}}
+  .icono-grande{font-size:84px;text-align:center;margin:10px 0 4px}
+  #permiso h2{text-align:center;font-size:34px}
+  .pasos{font-size:23px;padding-left:34px;margin:0 0 16px}
+  .pasos li{margin:0 0 12px;padding-left:4px}
+  #resultado.esperando > button{display:none}
+  .cabecera{display:flex;align-items:center;gap:16px}
+  .logo{width:84px;height:84px;border-radius:20px;box-shadow:0 4px 10px rgba(0,0,0,.18);flex:none}
+  .cabecera h1{margin:0}
+  .oculto{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- ============ INICIO ============ -->
+<section id="inicio" class="pantalla activa" aria-labelledby="t-inicio">
+  <div class="cabecera"><img src="iconos/icono-192.png" alt="" class="logo"><div><h1 id="t-inicio">Pepe</h1>
+  <p class="sub">Primitiva y Bonoloto · ¿Ha tocado?</p></div></div>
+
+  <button class="principal" id="btn-escanear" aria-label="Escanear boleto">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M14 14h3v3M14 17h.01"/></svg>
+    ESCANEAR BOLETO
+  </button>
+
+  <button class="secundario" id="btn-voz" aria-pressed="true">🔊 Voz: activada</button>
+
+  <p class="estado" id="estado-datos">Preparando…</p>
+
+</section>
+
+<!-- ============ PERMISO DE CÁMARA ============ -->
+<section id="permiso" class="pantalla" aria-labelledby="t-permiso">
+  <div id="permiso-pedir">
+    <div class="icono-grande" aria-hidden="true">📷</div>
+    <h2 id="t-permiso">Hace falta la cámara</h2>
+    <p>Para leer el boleto, la aplicación necesita usar la cámara del móvil.</p>
+    <p>Al pulsar el botón verde, el móvil le preguntará. Pulse <b>«Permitir»</b> o <b>«Mientras se usa la aplicación»</b>.</p>
+    <button class="principal" id="btn-permitir" style="min-height:120px">PERMITIR LA CÁMARA</button>
+    <button class="secundario" id="btn-volver-permiso">Volver</button>
+  </div>
+  <div id="permiso-denegado" class="oculto">
+    <div class="icono-grande" aria-hidden="true">🚫📷</div>
+    <h2>La cámara está bloqueada</h2>
+    <p>Hay que darle permiso desde los ajustes del móvil. Solo se hace una vez:</p>
+    <ol class="pasos">
+      <li>Salga de la aplicación y <b>mantenga pulsado el icono de Pepe</b>.</li>
+      <li>Pulse <b>«Información de la aplicación»</b> (o el símbolo ⓘ).</li>
+      <li>Entre en <b>«Permisos»</b> y luego en <b>«Cámara»</b>.</li>
+      <li>Elija <b>«Permitir solo mientras se usa la aplicación»</b>.</li>
+      <li>Vuelva a abrir Pepe.</li>
+    </ol>
+    <p class="nota" style="text-align:left">Si no aparece así: abra <b>Chrome</b> → ⋮ → <b>Configuración</b> → <b>Configuración de sitios</b> → <b>Cámara</b>, y permita la página de Pepe.</p>
+    <button class="principal" id="btn-reintentar" style="min-height:110px">YA LO HE PERMITIDO</button>
+    <button class="secundario" id="btn-foto-alt">📸 Mientras tanto, hacer una foto</button>
+    <button class="secundario" id="btn-volver-denegado">Volver al inicio</button>
+  </div>
+</section>
+
+<!-- ============ ESCÁNER ============ -->
+<section id="escaner" class="pantalla" aria-label="Escáner">
+  <video id="video" playsinline muted></video>
+  <div class="marco" id="marco" aria-hidden="true"></div>
+  <div class="aviso-escaner" id="aviso-escaner" role="status">Ponga el cuadradito del boleto dentro del recuadro</div>
+  <div class="controles-escaner">
+    <div class="fila">
+      <button class="btn-borde oculto" id="btn-linterna">🔦 Linterna</button>
+      <button class="btn-borde" id="btn-foto">📸 Hacer foto</button>
+    </div>
+    <button class="btn-negro" id="btn-cancelar">✕ Cancelar</button>
+  </div>
+  <input type="file" id="input-foto" accept="image/*" capture="environment" class="oculto">
+</section>
+
+<!-- ============ RESULTADO ============ -->
+<section id="resultado" class="pantalla" aria-live="polite">
+  <div id="contenido-resultado"></div>
+  <button class="secundario" id="btn-repetir">🔊 Escuchar otra vez</button>
+  <button class="principal" id="btn-otro" style="min-height:110px;margin-top:6px">ESCANEAR OTRO</button>
+  <button class="secundario" id="btn-inicio">Volver al inicio</button>
+</section>
+
+<script src="logica.js"></script>
+<script src="jsQR.js" defer></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const L = window.Logica;
+const dd = n => String(n).padStart(2,'0');
+const SELAE = 'https://www.loteriasyapuestas.es/servicios/fechav3';
+let ultimaFrase = '';
+
+/* ---------- Navegación ---------- */
+function ver(id){
+  document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id));
+  window.scrollTo(0,0);
+  if (id !== 'escaner') pararCamara();
+}
+$('#btn-inicio').onclick = () => ver('inicio');
+$('#btn-escanear').onclick = $('#btn-otro').onclick = () => empezar();
+$('#btn-volver-permiso').onclick = $('#btn-volver-denegado').onclick = () => ver('inicio');
+$('#btn-permitir').onclick = () => abrirEscaner();
+$('#btn-reintentar').onclick = () => abrirEscaner();
+$('#btn-foto-alt').onclick = () => $('#input-foto').click();
+
+async function estadoPermiso(){
+  try { const r = await navigator.permissions.query({name:'camera'}); return r.state; } catch(e){ return 'desconocido'; }
+}
+function mostrarPermiso(denegado){
+  ver('permiso');
+  $('#permiso-pedir').classList.toggle('oculto', denegado);
+  $('#permiso-denegado').classList.toggle('oculto', !denegado);
+  const msg = denegado
+    ? 'La cámara está bloqueada. Siga los pasos de la pantalla para permitirla. Solo se hace una vez.'
+    : 'Para leer el boleto hace falta la cámara. Pulse el botón verde y luego, permitir.';
+  ultimaFrase = msg; hablar(msg);
+}
+async function empezar(){
+  const e = await estadoPermiso();
+  if (e === 'granted') return abrirEscaner();
+  if (e === 'denied') return mostrarPermiso(true);
+  if (e === 'prompt') return mostrarPermiso(false);
+  abrirEscaner();
+}
+$('#btn-cancelar').onclick = () => ver('inicio');
+$('#btn-repetir').onclick = () => hablar(ultimaFrase, true);
+
+/* ---------- Voz ---------- */
+let vozOn = true;   // no se guarda: al abrir la app, la voz siempre está activada
+function vozActiva(){ return vozOn; }
+function pintarVoz(){ const v = vozActiva(); $('#btn-voz').textContent = v ? '🔊 Voz: activada' : '🔇 Voz: apagada'; $('#btn-voz').setAttribute('aria-pressed', v); }
+$('#btn-voz').onclick = () => { vozOn = !vozOn; pintarVoz(); if (vozOn) hablar('Voz activada', true); };
+pintarVoz();
+function hablar(texto, forzar){
+  if (!texto || !('speechSynthesis' in window) || (!forzar && !vozActiva())) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(texto);
+  u.lang = 'es-ES'; u.rate = 0.9;
+  const voces = speechSynthesis.getVoices();
+  const es = voces.find(v => v.lang === 'es-ES') || voces.find(v => v.lang && v.lang.startsWith('es'));
+  if (es) u.voice = es;
+  speechSynthesis.speak(u);
+}
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+
+/* ---------- Escáner ---------- */
+let flujo = null, detector = null, bucle = null, leyendo = false, linterna = false;
+async function abrirEscaner(){
+  ver('escaner');
+  $('#marco').classList.remove('leido');
+  $('#aviso-escaner').textContent = 'Ponga el cuadradito del boleto dentro del recuadro';
+  if ('BarcodeDetector' in window) {
+    try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) detector = new BarcodeDetector({formats:['qr_code']}); } catch(e){}
+  }
+  try {
+    flujo = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080} } });
+  } catch (e) {
+    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) return mostrarPermiso(true);
+    $('#aviso-escaner').textContent = 'No se puede usar la cámara ahora. Pulse «Hacer foto».';
+    hablar('No se puede usar la cámara ahora. Pulse hacer foto.');
+    return;
+  }
+  const v = $('#video'); v.srcObject = flujo; await v.play().catch(()=>{});
+  const pista = flujo.getVideoTracks()[0];
+  try {
+    const cap = pista.getCapabilities ? pista.getCapabilities() : {};
+    $('#btn-linterna').classList.toggle('oculto', !cap.torch);
+    if (cap.focusMode && cap.focusMode.includes('continuous')) pista.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+  } catch(e){}
+  leyendo = true; buscarQR();
+}
+function pararCamara(){
+  leyendo = false; clearTimeout(bucle); linterna = false;
+  if (flujo) { flujo.getTracks().forEach(t => t.stop()); flujo = null; }
+}
+$('#btn-linterna').onclick = async () => {
+  if (!flujo) return; linterna = !linterna;
+  try { await flujo.getVideoTracks()[0].applyConstraints({advanced:[{torch:linterna}]}); } catch(e){}
+  $('#btn-linterna').textContent = linterna ? '🔦 Apagar luz' : '🔦 Linterna';
+};
+const lienzo = document.createElement('canvas'); const ctx = lienzo.getContext('2d', { willReadFrequently:true });
+async function buscarQR(){
+  if (!leyendo) return;
+  const v = $('#video');
+  if (v.readyState >= 2 && v.videoWidth) {
+    const texto = await decodificar(v, v.videoWidth, v.videoHeight);
+    if (texto && leyendo) { $('#marco').classList.add('leido'); if (navigator.vibrate) navigator.vibrate(80); pararCamara(); procesarTexto(texto); return; }
+  }
+  bucle = setTimeout(buscarQR, 180);
+}
+async function decodificar(fuente, w, h){
+  if (detector) {
+    try { const r = await detector.detect(fuente); if (r && r.length) return r[0].rawValue; } catch(e){}
+  }
+  if (!window.jsQR) return null;
+  // jsQR: probar la imagen central reducida y luego la imagen entera
+  const intentos = [ {f:0.6, max:900}, {f:1, max:1200} ];
+  for (const it of intentos) {
+    const lado = Math.min(w, h) * it.f, sx = (w - (it.f===1?w:lado))/2, sy = (h - (it.f===1?h:lado))/2;
+    const cw = it.f===1 ? w : lado, ch = it.f===1 ? h : lado;
+    const esc = Math.min(1, it.max / Math.max(cw, ch));
+    lienzo.width = Math.round(cw*esc); lienzo.height = Math.round(ch*esc);
+    ctx.drawImage(fuente, sx, sy, cw, ch, 0, 0, lienzo.width, lienzo.height);
+    const img = ctx.getImageData(0,0,lienzo.width,lienzo.height);
+    const r = jsQR(img.data, img.width, img.height, {inversionAttempts:'dontInvert'});
+    if (r && r.data) return r.data;
+  }
+  return null;
+}
+$('#btn-foto').onclick = () => $('#input-foto').click();
+$('#input-foto').onchange = async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  $('#aviso-escaner').textContent = 'Leyendo la foto…';
+  try {
+    const bmp = await createImageBitmap(f);
+    const texto = await decodificar(bmp, bmp.width, bmp.height);
+    if (texto) { pararCamara(); procesarTexto(texto); }
+    else if (!$('#escaner').classList.contains('activa')) { hablar('No se ve bien el código. Haga la foto más cerca y con buena luz.'); }
+    else { $('#aviso-escaner').textContent = 'No se ve bien el código. Haga la foto más cerca y con buena luz.'; hablar('No se ve bien el código. Haga la foto más cerca y con buena luz.'); }
+  } catch(err){ $('#aviso-escaner').textContent = 'No se ha podido abrir la foto.'; }
+};
+
+/* ---------- Resultados: siempre por internet, sin guardar nada en el móvil ---------- */
+let archivo = null;   // solo dura mientras la app está abierta
+async function cargarArchivo(){
+  if (archivo) return archivo;
+  try { const r = await fetch('resultados.json?t=' + Date.now(), {cache:'no-store'}); if (r.ok) archivo = await r.json(); } catch(e){}
+  return archivo || {sorteos:{}};
+}
+function pedirDirecto(juego, clave){
+  const url = SELAE + '?game_id=' + juego + '&fecha_sorteo=' + clave;
+  const conTiempo = (p, ms) => Promise.race([p, new Promise((_,r)=>setTimeout(()=>r(new Error('tiempo')), ms))]);
+  return conTiempo(fetch(url, {mode:'cors', cache:'no-store'}).then(r => r.json()), 7000)
+    .catch(() => conTiempo(new Promise((ok, mal) => {
+      const cb = 'mb' + Date.now() + Math.floor(Math.random()*1e4);
+      const s = document.createElement('script');
+      window[cb] = d => { ok(d); limpiar(); };
+      const limpiar = () => { delete window[cb]; s.remove(); };
+      s.onerror = () => { limpiar(); mal(new Error('jsonp')); };
+      s.src = url + '&callback=' + cb;
+      document.head.appendChild(s);
+    }), 7000));
+}
+// Primero se pregunta directamente al servicio oficial de Loterías y Apuestas del Estado.
+// Si el móvil no puede (bloqueo del navegador), se usa la copia exacta que el robot descarga de ese mismo servicio.
+let directoFunciona = null;   // se averigua en cada uso, no se guarda
+async function obtenerResultado(juego, fecha){
+  const clave = L.claveFecha(fecha), k = juego + '-' + clave;
+  let r = null;
+  if (directoFunciona !== false) {
+    try { const d = await pedirDirecto(juego, clave); if (Array.isArray(d)) { directoFunciona = true; r = d[0] || null; } }
+    catch(e){ directoFunciona = false; }
+  }
+  if (!r) { const a = await cargarArchivo(); r = a.sorteos && a.sorteos[k]; }
+  return (r && L.leerResultado(r).listo) ? r : null;
+}
+
+/* ---------- Comprobar un boleto ---------- */
+async function procesarTexto(texto){
+  $('#resultado').classList.add('esperando');
+  try { await comprobarBoleto(texto); } finally { $('#resultado').classList.remove('esperando'); }
+}
+async function comprobarBoleto(texto){
+  ver('resultado');
+  const caja = $('#contenido-resultado');
+  caja.innerHTML = '<div class="cargando"><div class="giro"></div>Comprobando el boleto…</div>';
+  let boleto;
+  try { boleto = L.leerQR(texto); }
+  catch (e) {
+    let msg = 'Este código no es de un boleto de Primitiva ni de Bonoloto.';
+    if (e.message === 'JUEGO_NO_SOPORTADO') msg = 'Este boleto es de ' + e.juego + '. De momento la aplicación solo comprueba Primitiva y Bonoloto.';
+    else if (e.message !== 'NO_ES_BOLETO') msg = 'No se ha podido leer bien el boleto. Inténtelo otra vez.';
+    caja.innerHTML = '<div class="error" role="alert">' + msg + '</div>';
+    ultimaFrase = msg; hablar(msg); return;
+  }
+
+  if (navigator.onLine === false) {
+    const msg = 'El móvil no tiene internet. Conéctese a wifi o datos y vuelva a escanear.';
+    caja.innerHTML = '<div class="error" role="alert">📶 ' + msg + '</div>';
+    ultimaFrase = msg; hablar(msg); return;
+  }
+  const ahora = new Date();
+  const sorteos = [];
+  for (const f of boleto.fechas) {
+    if (!L.sorteoYaCelebrado(f, ahora)) { sorteos.push({fecha:f, estado:'futuro'}); continue; }
+    const r = await obtenerResultado(boleto.juego, f);
+    if (!r) { sorteos.push({fecha:f, estado:'sinDatos'}); continue; }
+    sorteos.push({fecha:f, estado:'ok', c:L.comprobarSorteo(boleto, r)});
+  }
+  pintarResultado(boleto, sorteos);
+}
+
+const lista = ns => ns.length === 1 ? String(ns[0]) : ns.slice(0,-1).join(', ') + ' y ' + ns[ns.length-1];
+const listaFechas = ss => lista(ss.map(s => L.fechaLarga(s.fecha)));
+
+function pintarResultado(b, sorteos){
+  const hechos = sorteos.filter(s => s.estado === 'ok');
+  const futuros = sorteos.filter(s => s.estado === 'futuro');
+  const sinDatos = sorteos.filter(s => s.estado === 'sinDatos');
+  const conPremio = hechos.filter(s => s.c.total > 0 || s.c.lineas.some(l => l.pendienteDeImporte));
+  const sinPremio = hechos.filter(s => !conPremio.includes(s));
+  const total = hechos.reduce((t, s) => t + s.c.total, 0);
+  const porConfirmar = conPremio.some(s => s.c.lineas.some(l => l.pendienteDeImporte));
+  const ultimo = b.fechas[b.fechas.length-1];
+  let h = '', voz = b.nombreJuego + '. ';
+
+  if (!hechos.length && sinDatos.length) {
+    const msg = 'No se han podido consultar los resultados. Compruebe que el móvil tiene internet y vuelva a escanear.';
+    $('#contenido-resultado').innerHTML = '<div class="error" role="alert">📶 ' + msg + '</div>';
+    ultimaFrase = msg; hablar(msg); return;
+  }
+
+  if (conPremio.length) {
+    h += '<div class="banner premio"><span class="grande">¡HA TOCADO!</span>' +
+         (total > 0 ? '<span class="importe">' + L.dinero(total) + '</span>' : '') +
+         '<span class="detalle">' + b.nombreJuego + '</span></div>';
+    voz += '¡Ha tocado! ' + (total > 0 ? 'En total, ' + L.dineroHablado(total) + '. ' : '');
+
+    // Solo los sorteos con premio, y en ellos solo lo acertado
+    for (const s of conPremio) {
+      const c = s.c, r = c.resultado;
+      h += '<div class="tarjeta ok"><h3>' + L.fechaLarga(s.fecha) + '</h3>';
+      voz += 'El ' + L.fechaLarga(s.fecha) + '. ';
+      for (const l of c.lineas) {
+        if (!l.premios.length) continue;
+        const nums = l.aciertos.slice().sort((x,y)=>x-y);
+        const premioNumeros = l.premios.filter(p => p.tipo !== 'Reintegro');
+        if (premioNumeros.length) {
+          h += '<div class="etq">Apuesta ' + l.linea + ' · ha acertado</div><div class="bolas">' +
+               nums.map(n => '<span class="bola si">' + dd(n) + '</span>').join('') +
+               (l.complementarioAcertado ? '<span class="bola c">' + dd(r.complementario) + '</span>' : '') + '</div>';
+          const p = premioNumeros[0];
+          h += '<div class="resumen-linea si">' + nums.length + ' aciertos' + (l.complementarioAcertado ? ' + complementario' : '') + ': ' +
+               (p.pendiente ? 'importe por confirmar en la administración' : L.dinero(p.importe)) + '</div>';
+          voz += 'En la apuesta ' + l.linea + ' ha acertado el ' + lista(nums) + (l.complementarioAcertado ? ', y el complementario, ' + r.complementario : '') + '. ' +
+                 (p.pendiente ? 'El importe hay que confirmarlo en la administración. ' : nums.length + ' aciertos: ' + L.dineroHablado(p.importe) + '. ');
+        }
+      }
+      if (c.reintegroAcertado) {
+        const pr = c.lineas.reduce((t, l) => t + l.premios.filter(p => p.tipo === 'Reintegro').reduce((a, p) => a + p.importe, 0), 0);
+        h += '<div class="etq">Reintegro</div><div class="bolas"><span class="bola si">' + r.reintegro + '</span></div>' +
+             '<div class="resumen-linea si">Reintegro acertado: ' + L.dinero(pr) + '</div>';
+        voz += 'También ha acertado el reintegro, el ' + r.reintegro + ': ' + L.dineroHablado(pr) + '. ';
+      }
+      if (c.joker && c.joker.premio) {
+        h += '<div class="etq">Joker</div><div class="resumen-linea si">' + c.joker.cifras + ' cifras del Joker: ' + L.dinero(c.joker.premio.importe) + '</div>';
+        voz += 'En el Joker ha acertado ' + c.joker.cifras + ' cifras: ' + L.dineroHablado(c.joker.premio.importe) + '. ';
+      }
+      h += '</div>';
+    }
+
+    const desde = new Date(ultimo); desde.setDate(desde.getDate()+1);
+    h += '<div class="cobro"><h3>Dónde cobrarlo</h3>' +
+         (total >= 2000
+           ? '<p><b>Es un premio de 2.000 € o más:</b> se cobra en un <b>banco autorizado</b> por Loterías, con el boleto y el DNI. En la administración le dicen qué bancos son.</p>'
+           : '<p>En <b>cualquier administración de Loterías</b>, presentando el boleto.</p>') +
+         (futuros.length ? '<p>Como el boleto juega más sorteos, se cobra <b>a partir del ' + L.fechaLarga(desde) + '</b>.</p>' : '') +
+         '<p>Tiene <b>3 meses</b> para cobrarlo.</p></div>';
+    voz += total >= 2000 ? 'Se cobra en un banco autorizado, con el boleto y el DNI. ' : 'Puede cobrarlo en cualquier administración de Loterías. ';
+    if (futuros.length) voz += 'Se cobra a partir del ' + L.fechaLarga(desde) + '. ';
+    if (sinPremio.length) h += '<p class="nota" style="text-align:left">En el resto de sorteos (' + listaFechas(sinPremio) + ') no ha tocado.</p>';
+  } else if (hechos.length) {
+    h += '<div class="banner nada"><span class="grande">No ha tocado</span><span class="detalle">' + b.nombreJuego + ' · ' +
+         (hechos.length === 1 ? L.fechaLarga(hechos[0].fecha) : hechos.length + ' sorteos comprobados') + '</span></div>';
+    voz += 'No ha tocado' + (hechos.length > 1 ? ' en ninguno de los ' + hechos.length + ' sorteos. ' : '. ');
+  } else {
+    h += '<div class="banner espera"><span class="grande">Todavía no se ha sorteado</span><span class="detalle">Primer sorteo: ' + L.fechaLarga(b.fechas[0]) + '</span></div>';
+    voz += 'Todavía no se ha sorteado. El primer sorteo es el ' + L.fechaLarga(b.fechas[0]) + '. ';
+  }
+
+  if (futuros.length && hechos.length) {
+    h += '<div class="tarjeta">⏳ Queda' + (futuros.length > 1 ? 'n' : '') + ' por sortear: <b>' + listaFechas(futuros) + '</b>. Guarde el boleto y vuelva a escanearlo después.</div>';
+    voz += (futuros.length === 1 ? 'Queda un sorteo, el ' : 'Quedan ' + futuros.length + ' sorteos, hasta el ') + L.fechaLarga(futuros[futuros.length-1].fecha) + '. Guarde el boleto. ';
+  }
+  if (sinDatos.length) {
+    h += '<div class="tarjeta">📶 No se han podido consultar: <b>' + listaFechas(sinDatos) + '</b>. Vuelva a escanear con internet.</div>';
+    voz += 'De ' + (sinDatos.length === 1 ? 'un sorteo' : sinDatos.length + ' sorteos') + ' no se han podido consultar los resultados. ';
+  }
+  h += '<p class="nota">✅ Comprobado con los resultados oficiales de Loterías y Apuestas del Estado. Para cobrar, presente el boleto en una administración.</p>';
+  $('#contenido-resultado').innerHTML = h;
+  ultimaFrase = voz;
+  if (conPremio.length && navigator.vibrate) navigator.vibrate([200,100,200,100,400]);
+  hablar(voz);
+}
+
+/* ---------- Aviso de internet y limpieza ---------- */
+function pintarConexion(){
+  $('#estado-datos').textContent = navigator.onLine === false
+    ? '📶 Sin internet. Conéctese a wifi o datos para comprobar boletos.'
+    : 'Necesita internet para comprobar. La aplicación no guarda nada en el móvil.';
+}
+addEventListener('online', pintarConexion); addEventListener('offline', pintarConexion); pintarConexion();
+// No se guarda nada: se borra cualquier resto de versiones anteriores
+try { localStorage.clear(); sessionStorage.clear(); } catch(e){}
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(()=>{});
+if ('caches' in window) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(()=>{});
+</script>
+</body>
+</html>
